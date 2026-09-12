@@ -1,0 +1,126 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Customer {
+  id            String         @id @default(uuid())
+  name          String
+  phone         String
+  packageId     String
+  package       Package        @relation(fields: [packageId], references: [id])
+  siteId        String
+  site          CellSite       @relation(fields: [siteId], references: [id])
+  simAgeYears   Int            @default(1)
+  deviceModel   String         @default("5G Smartphone")
+  is5GCapable   Boolean        @default(true)
+  complaints    Complaint[]
+  usageLogs     UsageLog[]
+  billingLogs   BillingLog[]
+  notifications Notification[]
+  credits       CreditLog[]
+}
+
+model Package {
+  id          String     @id @default(uuid())
+  name        String
+  dataLimitGb Int
+  price       Float
+  addons      String     // JSON string of array
+  customers   Customer[]
+}
+
+model CellSite {
+  id            String        @id @default(uuid())
+  name          String
+  region        String        @default("Metro Area")
+  lat           Float
+  lng           Float
+  status        String        // "up" | "overloaded" | "maintenance" | "down"
+  signalQuality Int           @default(95)
+  customers     Customer[]
+  alarms        Alarm[]
+  fieldTickets  FieldTicket[]
+}
+
+model UsageLog {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  date       DateTime
+  dataUsedMb Float
+}
+
+model BillingLog {
+  id          String   @id @default(uuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  date        DateTime
+  amount      Float
+  description String
+  isExtra     Boolean  @default(false)
+}
+
+model Complaint {
+  id           String   @id @default(uuid())
+  customerId   String
+  customer     Customer @relation(fields: [customerId], references: [id])
+  type         String   // "slow_data" | "dropped_call" | "billing" | "no_signal" | "device_config"
+  userNote     String?
+  status       String   @default("open") // "open" | "checking" | "resolved" | "ticketed" | "need_info"
+  checkResults String?  // JSON string of 5 check outputs
+  verdict      String?  // JSON string of aggregator verdict
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Alarm {
+  id        String   @id @default(uuid())
+  siteId    String
+  site      CellSite @relation(fields: [siteId], references: [id])
+  type      String   // "High VSWR" | "Fiber Cut" | "Power Loss" | "Capacity Overload" | "BBU Failure"
+  severity  String   // "Critical" | "Major" | "Minor"
+  createdAt DateTime @default(now())
+}
+
+model FieldTicket {
+  id               String    @id @default(uuid())
+  siteId           String
+  site             CellSite  @relation(fields: [siteId], references: [id])
+  title            String
+  description      String
+  status           String    @default("assigned") // "assigned" | "in_progress" | "repaired"
+  assignedTo       String    @default("Tech Team Alpha")
+  resolutionReport String?
+  createdAt        DateTime  @default(now())
+  resolvedAt       DateTime?
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  title      String
+  message    String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model CreditLog {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id])
+  amount     Float
+  reason     String
+  issuedBy   String   @default("System Admin")
+  createdAt  DateTime @default(now())
+}
+
+model SystemSetting {
+  key   String @id
+  value String
+}
